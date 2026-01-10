@@ -1,0 +1,1338 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/L.Control.Locate.min.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/leaflet-search.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <style>
+        html, body, #map {
+            width: 100%;
+            height: 100%;
+            padding: 0;
+            margin: 0;
+        }
+        </style>
+        <title></title>
+    </head>
+    <body>
+        <div id="map">
+        </div>
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/L.Control.Locate.min.js"></script>
+        <script src="js/multi-style-layer.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="js/leaflet-search.js"></script>
+        <script src="data/Desa_Sarwodadi_1.js"></script>
+        <script src="data/Hutan_Sarwodadi_2.js"></script>
+        <script src="data/Kebun_Sarwodadi_3.js"></script>
+        <script src="data/Sawah_Sarwodadi_4.js"></script>
+        <script src="data/RW_DesaSarwodadi_5.js"></script>
+        <script src="data/RT_DesaSarwodadi_6.js"></script>
+        <script src="data/Bangunan_Sarwodadi_7.js"></script>
+        <script src="data/JlDesaSarwodadi_8.js"></script>
+        <script src="data/AliranAir_Sarwodadi_9.js"></script>
+        <script src="data/PointDesaSarwodadi_10.js"></script>
+        <script src="data/Balai_DesaSarwodadi_11.js"></script>
+        <script>
+        var highlightLayer;
+        function highlightFeature(e) {
+            highlightLayer = e.target;
+
+            if (e.target.feature.geometry.type === 'LineString' || e.target.feature.geometry.type === 'MultiLineString') {
+              highlightLayer.setStyle({
+                color: '#ffff00',
+              });
+            } else {
+              highlightLayer.setStyle({
+                fillColor: '#ffff00',
+                fillOpacity: 1
+              });
+            }
+            highlightLayer.openPopup();
+        }
+        var map = L.map('map', {
+            zoomControl:false, maxZoom:28, minZoom:1
+        }).fitBounds([[-7.259977217205792,109.73656850743376],[-7.214523008581564,109.81802519888134]]);
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/tomchadwin/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+        // remove popup's row if "visible-with-data"
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+        // modify popup if contains media
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp3|wav|ogg|aac)$/i.test(src)) {
+                    var audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.src = src;
+                    imgTd.parentNode.replaceChild(audio, imgTd);
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp4|webm|ogg|mov)$/i.test(src)) {
+                    var video = document.createElement('video');
+                    video.controls = true;
+                    video.src = src;
+                    video.style.width = "400px";
+                    video.style.height = "300px";
+                    video.style.maxHeight = "60vh";
+                    video.style.maxWidth = "60vw";
+                    imgTd.parentNode.replaceChild(video, imgTd);
+                    popup._contentNode.classList.add('media');
+                    // Aggiorna il popup quando il video carica i metadati
+                    video.addEventListener('loadedmetadata', function() {
+                        popup.update();
+                    });
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+        var zoomControl = L.control.zoom({
+            position: 'topleft'
+        }).addTo(map);
+        L.control.locate({locateOptions: {maxZoom: 19}}).addTo(map);
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {
+            map.setMaxBounds(map.getBounds());
+            map.setMinZoom(map.getZoom());
+        }
+        map.createPane('pane_GoogleMaps_0');
+        map.getPane('pane_GoogleMaps_0').style.zIndex = 400;
+        var layer_GoogleMaps_0 = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+            pane: 'pane_GoogleMaps_0',
+            opacity: 1.0,
+            attribution: '',
+            minZoom: 1,
+            maxZoom: 28,
+            minNativeZoom: 0,
+            maxNativeZoom: 22
+        });
+        layer_GoogleMaps_0;
+        map.addLayer(layer_GoogleMaps_0);
+        function pop_Desa_Sarwodadi_1(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Kades'] !== null ? autolinker.link(String(feature.properties['Kades']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Rw'] !== null ? autolinker.link(String(feature.properties['Rw']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['RT'] !== null ? autolinker.link(String(feature.properties['RT']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Desa_Sarwodadi_1_0() {
+            return {
+                pane: 'pane_Desa_Sarwodadi_1',
+                opacity: 1,
+                color: 'rgba(247,247,247,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(53,112,241,0.5019607843137255)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_Desa_Sarwodadi_1');
+        map.getPane('pane_Desa_Sarwodadi_1').style.zIndex = 401;
+        map.getPane('pane_Desa_Sarwodadi_1').style['mix-blend-mode'] = 'normal';
+        var layer_Desa_Sarwodadi_1 = new L.geoJson(json_Desa_Sarwodadi_1, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_Desa_Sarwodadi_1',
+            layerName: 'layer_Desa_Sarwodadi_1',
+            pane: 'pane_Desa_Sarwodadi_1',
+            onEachFeature: pop_Desa_Sarwodadi_1,
+            style: style_Desa_Sarwodadi_1_0,
+        });
+        bounds_group.addLayer(layer_Desa_Sarwodadi_1);
+        map.addLayer(layer_Desa_Sarwodadi_1);
+        function pop_Hutan_Sarwodadi_2(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td class="visible-with-data" id="id" colspan="2"><strong>id</strong><br />' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Hutan_Sarwodadi_2_0() {
+            return {
+                pane: 'pane_Hutan_Sarwodadi_2',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(124,162,133,0.6)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_Hutan_Sarwodadi_2');
+        map.getPane('pane_Hutan_Sarwodadi_2').style.zIndex = 402;
+        map.getPane('pane_Hutan_Sarwodadi_2').style['mix-blend-mode'] = 'normal';
+        var layer_Hutan_Sarwodadi_2 = new L.geoJson(json_Hutan_Sarwodadi_2, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_Hutan_Sarwodadi_2',
+            layerName: 'layer_Hutan_Sarwodadi_2',
+            pane: 'pane_Hutan_Sarwodadi_2',
+            onEachFeature: pop_Hutan_Sarwodadi_2,
+            style: style_Hutan_Sarwodadi_2_0,
+        });
+        bounds_group.addLayer(layer_Hutan_Sarwodadi_2);
+        map.addLayer(layer_Hutan_Sarwodadi_2);
+        function pop_Kebun_Sarwodadi_3(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Kebun_Sarwodadi_3_0() {
+            return {
+                pane: 'pane_Kebun_Sarwodadi_3',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(166,210,167,0.6)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_Kebun_Sarwodadi_3');
+        map.getPane('pane_Kebun_Sarwodadi_3').style.zIndex = 403;
+        map.getPane('pane_Kebun_Sarwodadi_3').style['mix-blend-mode'] = 'normal';
+        var layer_Kebun_Sarwodadi_3 = new L.geoJson(json_Kebun_Sarwodadi_3, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_Kebun_Sarwodadi_3',
+            layerName: 'layer_Kebun_Sarwodadi_3',
+            pane: 'pane_Kebun_Sarwodadi_3',
+            onEachFeature: pop_Kebun_Sarwodadi_3,
+            style: style_Kebun_Sarwodadi_3_0,
+        });
+        bounds_group.addLayer(layer_Kebun_Sarwodadi_3);
+        map.addLayer(layer_Kebun_Sarwodadi_3);
+        function pop_Sawah_Sarwodadi_4(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Sawah_Sarwodadi_4_0() {
+            return {
+                pane: 'pane_Sawah_Sarwodadi_4',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(195,227,196,0.6)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_Sawah_Sarwodadi_4');
+        map.getPane('pane_Sawah_Sarwodadi_4').style.zIndex = 404;
+        map.getPane('pane_Sawah_Sarwodadi_4').style['mix-blend-mode'] = 'normal';
+        var layer_Sawah_Sarwodadi_4 = new L.geoJson(json_Sawah_Sarwodadi_4, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_Sawah_Sarwodadi_4',
+            layerName: 'layer_Sawah_Sarwodadi_4',
+            pane: 'pane_Sawah_Sarwodadi_4',
+            onEachFeature: pop_Sawah_Sarwodadi_4,
+            style: style_Sawah_Sarwodadi_4_0,
+        });
+        bounds_group.addLayer(layer_Sawah_Sarwodadi_4);
+        map.addLayer(layer_Sawah_Sarwodadi_4);
+        function pop_RW_DesaSarwodadi_5(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_RW_DesaSarwodadi_5_0(feature) {
+            switch(String(feature.properties['Nama'])) {
+                case 'RW1':
+                    return {
+                pane: 'pane_RW_DesaSarwodadi_5',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(225,208,179,1.0)',
+                interactive: false,
+            }
+                    break;
+                case 'RW2':
+                    return {
+                pane: 'pane_RW_DesaSarwodadi_5',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(182,174,159,1.0)',
+                interactive: false,
+            }
+                    break;
+                case 'RW3':
+                    return {
+                pane: 'pane_RW_DesaSarwodadi_5',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(208,211,210,1.0)',
+                interactive: false,
+            }
+                    break;
+                case 'RW4':
+                    return {
+                pane: 'pane_RW_DesaSarwodadi_5',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(194,166,140,1.0)',
+                interactive: false,
+            }
+                    break;
+                case 'RW5':
+                    return {
+                pane: 'pane_RW_DesaSarwodadi_5',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(237,228,224,1.0)',
+                interactive: false,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_RW_DesaSarwodadi_5');
+        map.getPane('pane_RW_DesaSarwodadi_5').style.zIndex = 405;
+        map.getPane('pane_RW_DesaSarwodadi_5').style['mix-blend-mode'] = 'normal';
+        var layer_RW_DesaSarwodadi_5 = new L.geoJson(json_RW_DesaSarwodadi_5, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_RW_DesaSarwodadi_5',
+            layerName: 'layer_RW_DesaSarwodadi_5',
+            pane: 'pane_RW_DesaSarwodadi_5',
+            onEachFeature: pop_RW_DesaSarwodadi_5,
+            style: style_RW_DesaSarwodadi_5_0,
+        });
+        bounds_group.addLayer(layer_RW_DesaSarwodadi_5);
+        map.addLayer(layer_RW_DesaSarwodadi_5);
+        function pop_RT_DesaSarwodadi_6(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_RT_DesaSarwodadi_6_0(feature) {
+            switch(String(feature.properties['Nama'])) {
+                case 'RT1 RW1':
+                    return {
+                pane: 'pane_RT_DesaSarwodadi_6',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(182,174,159,1.0)',
+                interactive: false,
+            }
+                    break;
+                case 'RT1 RW2':
+                    return {
+                pane: 'pane_RT_DesaSarwodadi_6',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(245,175,175,1.0)',
+                interactive: false,
+            }
+                    break;
+                case 'RT1 RW3':
+                    return {
+                pane: 'pane_RT_DesaSarwodadi_6',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(187,224,239,1.0)',
+                interactive: false,
+            }
+                    break;
+                case 'RT1 RW4':
+                    return {
+                pane: 'pane_RT_DesaSarwodadi_6',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(166,210,167,1.0)',
+                interactive: false,
+            }
+                    break;
+                case 'RT1 RW5':
+                    return {
+                pane: 'pane_RT_DesaSarwodadi_6',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(188,167,224,1.0)',
+                interactive: false,
+            }
+                    break;
+                case 'RT2 RW1':
+                    return {
+                pane: 'pane_RT_DesaSarwodadi_6',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(225,208,179,1.0)',
+                interactive: false,
+            }
+                    break;
+                case 'RT2 RW2':
+                    return {
+                pane: 'pane_RT_DesaSarwodadi_6',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(84,119,146,1.0)',
+                interactive: false,
+            }
+                    break;
+                case 'RT2 RW3':
+                    return {
+                pane: 'pane_RT_DesaSarwodadi_6',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(243,207,122,1.0)',
+                interactive: false,
+            }
+                    break;
+                case 'RT2 RW4':
+                    return {
+                pane: 'pane_RT_DesaSarwodadi_6',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(208,211,210,1.0)',
+                interactive: false,
+            }
+                    break;
+                case 'RT2 RW5':
+                    return {
+                pane: 'pane_RT_DesaSarwodadi_6',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(251,154,153,1.0)',
+                interactive: false,
+            }
+                    break;
+                case 'RT3 RW5':
+                    return {
+                pane: 'pane_RT_DesaSarwodadi_6',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(156,171,132,1.0)',
+                interactive: false,
+            }
+                    break;
+            }
+        }
+        map.createPane('pane_RT_DesaSarwodadi_6');
+        map.getPane('pane_RT_DesaSarwodadi_6').style.zIndex = 406;
+        map.getPane('pane_RT_DesaSarwodadi_6').style['mix-blend-mode'] = 'normal';
+        var layer_RT_DesaSarwodadi_6 = new L.geoJson(json_RT_DesaSarwodadi_6, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_RT_DesaSarwodadi_6',
+            layerName: 'layer_RT_DesaSarwodadi_6',
+            pane: 'pane_RT_DesaSarwodadi_6',
+            onEachFeature: pop_RT_DesaSarwodadi_6,
+            style: style_RT_DesaSarwodadi_6_0,
+        });
+        bounds_group.addLayer(layer_RT_DesaSarwodadi_6);
+        map.addLayer(layer_RT_DesaSarwodadi_6);
+        function pop_Bangunan_Sarwodadi_7(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['full_id'] !== null ? autolinker.link(String(feature.properties['full_id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['osm_id'] !== null ? autolinker.link(String(feature.properties['osm_id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['osm_type'] !== null ? autolinker.link(String(feature.properties['osm_type']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['building'] !== null ? autolinker.link(String(feature.properties['building']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['building_l'] !== null ? autolinker.link(String(feature.properties['building_l']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['layer'] !== null ? autolinker.link(String(feature.properties['layer']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['religion'] !== null ? autolinker.link(String(feature.properties['religion']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['amenity'] !== null ? autolinker.link(String(feature.properties['amenity']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['path'] !== null ? autolinker.link(String(feature.properties['path']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Bangunan_Sarwodadi_7_0() {
+            return {
+                pane: 'pane_Bangunan_Sarwodadi_7',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,255,255,1.0)',
+                interactive: false,
+            }
+        }
+        map.createPane('pane_Bangunan_Sarwodadi_7');
+        map.getPane('pane_Bangunan_Sarwodadi_7').style.zIndex = 407;
+        map.getPane('pane_Bangunan_Sarwodadi_7').style['mix-blend-mode'] = 'normal';
+        var layer_Bangunan_Sarwodadi_7 = new L.geoJson(json_Bangunan_Sarwodadi_7, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_Bangunan_Sarwodadi_7',
+            layerName: 'layer_Bangunan_Sarwodadi_7',
+            pane: 'pane_Bangunan_Sarwodadi_7',
+            onEachFeature: pop_Bangunan_Sarwodadi_7,
+            style: style_Bangunan_Sarwodadi_7_0,
+        });
+        bounds_group.addLayer(layer_Bangunan_Sarwodadi_7);
+        map.addLayer(layer_Bangunan_Sarwodadi_7);
+        function pop_JlDesaSarwodadi_8(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_JlDesaSarwodadi_8_0() {
+            return {
+                pane: 'pane_JlDesaSarwodadi_8',
+                opacity: 1,
+                color: 'rgba(0,0,0,1.0)',
+                dashArray: '',
+                lineCap: 'round',
+                lineJoin: 'round',
+                weight: 3.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+        }
+        function style_JlDesaSarwodadi_8_1() {
+            return {
+                pane: 'pane_JlDesaSarwodadi_8',
+                opacity: 1,
+                color: 'rgba(255,96,17,1.0)',
+                dashArray: '',
+                lineCap: 'round',
+                lineJoin: 'round',
+                weight: 2.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+        }
+        map.createPane('pane_JlDesaSarwodadi_8');
+        map.getPane('pane_JlDesaSarwodadi_8').style.zIndex = 408;
+        map.getPane('pane_JlDesaSarwodadi_8').style['mix-blend-mode'] = 'normal';
+        var layer_JlDesaSarwodadi_8 = new L.geoJson.multiStyle(json_JlDesaSarwodadi_8, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_JlDesaSarwodadi_8',
+            layerName: 'layer_JlDesaSarwodadi_8',
+            pane: 'pane_JlDesaSarwodadi_8',
+            onEachFeature: pop_JlDesaSarwodadi_8,
+            styles: [style_JlDesaSarwodadi_8_0,style_JlDesaSarwodadi_8_1,]
+        });
+        bounds_group.addLayer(layer_JlDesaSarwodadi_8);
+        map.addLayer(layer_JlDesaSarwodadi_8);
+        function pop_AliranAir_Sarwodadi_9(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_AliranAir_Sarwodadi_9_0() {
+            return {
+                pane: 'pane_AliranAir_Sarwodadi_9',
+                opacity: 1,
+                color: 'rgba(72,123,182,1.0)',
+                dashArray: '',
+                lineCap: 'square',
+                lineJoin: 'bevel',
+                weight: 2.0,
+                fillOpacity: 0,
+                interactive: false,
+            }
+        }
+        map.createPane('pane_AliranAir_Sarwodadi_9');
+        map.getPane('pane_AliranAir_Sarwodadi_9').style.zIndex = 409;
+        map.getPane('pane_AliranAir_Sarwodadi_9').style['mix-blend-mode'] = 'normal';
+        var layer_AliranAir_Sarwodadi_9 = new L.geoJson(json_AliranAir_Sarwodadi_9, {
+            attribution: '',
+            interactive: false,
+            dataVar: 'json_AliranAir_Sarwodadi_9',
+            layerName: 'layer_AliranAir_Sarwodadi_9',
+            pane: 'pane_AliranAir_Sarwodadi_9',
+            onEachFeature: pop_AliranAir_Sarwodadi_9,
+            style: style_AliranAir_Sarwodadi_9_0,
+        });
+        bounds_group.addLayer(layer_AliranAir_Sarwodadi_9);
+        map.addLayer(layer_AliranAir_Sarwodadi_9);
+        function pop_PointDesaSarwodadi_10(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_PointDesaSarwodadi_10_0() {
+            return {
+                pane: 'pane_PointDesaSarwodadi_10',
+                radius: 4.0,
+                opacity: 1,
+                color: 'rgba(247,247,247,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 2.0,
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(164,144,124,1.0)',
+                interactive: true,
+            }
+        }
+        map.createPane('pane_PointDesaSarwodadi_10');
+        map.getPane('pane_PointDesaSarwodadi_10').style.zIndex = 410;
+        map.getPane('pane_PointDesaSarwodadi_10').style['mix-blend-mode'] = 'normal';
+        var layer_PointDesaSarwodadi_10 = new L.geoJson(json_PointDesaSarwodadi_10, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_PointDesaSarwodadi_10',
+            layerName: 'layer_PointDesaSarwodadi_10',
+            pane: 'pane_PointDesaSarwodadi_10',
+            onEachFeature: pop_PointDesaSarwodadi_10,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.circleMarker(latlng, style_PointDesaSarwodadi_10_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_PointDesaSarwodadi_10);
+        map.addLayer(layer_PointDesaSarwodadi_10);
+        function pop_Balai_DesaSarwodadi_11(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['fid'] !== null ? autolinker.link(String(feature.properties['fid']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['id'] !== null ? autolinker.link(String(feature.properties['id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <td colspan="2">' + (feature.properties['Nama'] !== null ? autolinker.link(String(feature.properties['Nama']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_Balai_DesaSarwodadi_11_0() {
+            return {
+                pane: 'pane_Balai_DesaSarwodadi_11',
+        rotationAngle: 0.0,
+        rotationOrigin: 'center center',
+        icon: L.icon({
+            iconUrl: 'markers/Balai_DesaSarwodadi_11.svg',
+            iconSize: [30.400000000000006, 30.400000000000006]
+        }),
+                interactive: true,
+            }
+        }
+        map.createPane('pane_Balai_DesaSarwodadi_11');
+        map.getPane('pane_Balai_DesaSarwodadi_11').style.zIndex = 411;
+        map.getPane('pane_Balai_DesaSarwodadi_11').style['mix-blend-mode'] = 'normal';
+        var layer_Balai_DesaSarwodadi_11 = new L.geoJson(json_Balai_DesaSarwodadi_11, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_Balai_DesaSarwodadi_11',
+            layerName: 'layer_Balai_DesaSarwodadi_11',
+            pane: 'pane_Balai_DesaSarwodadi_11',
+            onEachFeature: pop_Balai_DesaSarwodadi_11,
+            pointToLayer: function (feature, latlng) {
+                var context = {
+                    feature: feature,
+                    variables: {}
+                };
+                return L.marker(latlng, style_Balai_DesaSarwodadi_11_0(feature));
+            },
+        });
+        bounds_group.addLayer(layer_Balai_DesaSarwodadi_11);
+        map.addLayer(layer_Balai_DesaSarwodadi_11);
+        map.on("zoomend", function(e) {
+            if (map.getZoom() <= 19 && map.getZoom() >= 13) {
+                map.addLayer(layer_Desa_Sarwodadi_1);
+            } else if (map.getZoom() > 19 || map.getZoom() < 13) {
+                map.removeLayer(layer_Desa_Sarwodadi_1);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_Hutan_Sarwodadi_2);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_Hutan_Sarwodadi_2);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_Kebun_Sarwodadi_3);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_Kebun_Sarwodadi_3);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_Sawah_Sarwodadi_4);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_Sawah_Sarwodadi_4);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_RW_DesaSarwodadi_5);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_RW_DesaSarwodadi_5);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_RT_DesaSarwodadi_6);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_RT_DesaSarwodadi_6);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_Bangunan_Sarwodadi_7);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_Bangunan_Sarwodadi_7);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_JlDesaSarwodadi_8);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_JlDesaSarwodadi_8);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_AliranAir_Sarwodadi_9);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_AliranAir_Sarwodadi_9);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_PointDesaSarwodadi_10);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_PointDesaSarwodadi_10);
+            }
+        });
+            if (map.getZoom() <= 19 && map.getZoom() >= 13) {
+                map.addLayer(layer_Desa_Sarwodadi_1);
+            } else if (map.getZoom() > 19 || map.getZoom() < 13) {
+                map.removeLayer(layer_Desa_Sarwodadi_1);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_Hutan_Sarwodadi_2);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_Hutan_Sarwodadi_2);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_Kebun_Sarwodadi_3);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_Kebun_Sarwodadi_3);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_Sawah_Sarwodadi_4);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_Sawah_Sarwodadi_4);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_RW_DesaSarwodadi_5);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_RW_DesaSarwodadi_5);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_RT_DesaSarwodadi_6);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_RT_DesaSarwodadi_6);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 16) {
+                map.addLayer(layer_Bangunan_Sarwodadi_7);
+            } else if (map.getZoom() > 19 || map.getZoom() < 16) {
+                map.removeLayer(layer_Bangunan_Sarwodadi_7);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_JlDesaSarwodadi_8);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_JlDesaSarwodadi_8);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_AliranAir_Sarwodadi_9);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_AliranAir_Sarwodadi_9);
+            }
+            if (map.getZoom() <= 19 && map.getZoom() >= 15) {
+                map.addLayer(layer_PointDesaSarwodadi_10);
+            } else if (map.getZoom() > 19 || map.getZoom() < 15) {
+                map.removeLayer(layer_PointDesaSarwodadi_10);
+            }
+        var overlaysTree = [
+            {label: '<img src="legend/Balai_DesaSarwodadi_11.png" /> Balai_DesaSarwodadi', layer: layer_Balai_DesaSarwodadi_11},
+            {label: '<img src="legend/PointDesaSarwodadi_10.png" /> Point DesaSarwodadi', layer: layer_PointDesaSarwodadi_10},
+            {label: '<img src="legend/AliranAir_Sarwodadi_9.png" /> AliranAir_Sarwodadi', layer: layer_AliranAir_Sarwodadi_9},
+            {label: '<img src="legend/JlDesaSarwodadi_8.png" /> Jl.Desa Sarwodadi', layer: layer_JlDesaSarwodadi_8},
+            {label: '<img src="legend/Bangunan_Sarwodadi_7.png" /> Bangunan_Sarwodadi', layer: layer_Bangunan_Sarwodadi_7},
+            {label: 'RT_DesaSarwodadi<br /><table><tr><td style="text-align: center;"><img src="legend/RT_DesaSarwodadi_6_RT1RW10.png" /></td><td>RT1 RW1</td></tr><tr><td style="text-align: center;"><img src="legend/RT_DesaSarwodadi_6_RT1RW21.png" /></td><td>RT1 RW2</td></tr><tr><td style="text-align: center;"><img src="legend/RT_DesaSarwodadi_6_RT1RW32.png" /></td><td>RT1 RW3</td></tr><tr><td style="text-align: center;"><img src="legend/RT_DesaSarwodadi_6_RT1RW43.png" /></td><td>RT1 RW4</td></tr><tr><td style="text-align: center;"><img src="legend/RT_DesaSarwodadi_6_RT1RW54.png" /></td><td>RT1 RW5</td></tr><tr><td style="text-align: center;"><img src="legend/RT_DesaSarwodadi_6_RT2RW15.png" /></td><td>RT2 RW1</td></tr><tr><td style="text-align: center;"><img src="legend/RT_DesaSarwodadi_6_RT2RW26.png" /></td><td>RT2 RW2</td></tr><tr><td style="text-align: center;"><img src="legend/RT_DesaSarwodadi_6_RT2RW37.png" /></td><td>RT2 RW3</td></tr><tr><td style="text-align: center;"><img src="legend/RT_DesaSarwodadi_6_RT2RW48.png" /></td><td>RT2 RW4</td></tr><tr><td style="text-align: center;"><img src="legend/RT_DesaSarwodadi_6_RT2RW59.png" /></td><td>RT2 RW5</td></tr><tr><td style="text-align: center;"><img src="legend/RT_DesaSarwodadi_6_RT3RW510.png" /></td><td>RT3 RW5</td></tr></table>', layer: layer_RT_DesaSarwodadi_6},
+            {label: 'RW_DesaSarwodadi<br /><table><tr><td style="text-align: center;"><img src="legend/RW_DesaSarwodadi_5_RW10.png" /></td><td>RW1</td></tr><tr><td style="text-align: center;"><img src="legend/RW_DesaSarwodadi_5_RW21.png" /></td><td>RW2</td></tr><tr><td style="text-align: center;"><img src="legend/RW_DesaSarwodadi_5_RW32.png" /></td><td>RW3</td></tr><tr><td style="text-align: center;"><img src="legend/RW_DesaSarwodadi_5_RW43.png" /></td><td>RW4</td></tr><tr><td style="text-align: center;"><img src="legend/RW_DesaSarwodadi_5_RW54.png" /></td><td>RW5</td></tr></table>', layer: layer_RW_DesaSarwodadi_5},
+            {label: '<img src="legend/Sawah_Sarwodadi_4.png" /> Sawah_Sarwodadi', layer: layer_Sawah_Sarwodadi_4},
+            {label: '<img src="legend/Kebun_Sarwodadi_3.png" /> Kebun_Sarwodadi', layer: layer_Kebun_Sarwodadi_3},
+            {label: '<img src="legend/Hutan_Sarwodadi_2.png" /> Hutan_Sarwodadi', layer: layer_Hutan_Sarwodadi_2},
+            {label: '<img src="legend/Desa_Sarwodadi_1.png" /> Desa_Sarwodadi', layer: layer_Desa_Sarwodadi_1},
+            {label: "Google Maps", layer: layer_GoogleMaps_0},]
+        var lay = L.control.layers.tree(null, overlaysTree,{
+            //namedToggle: true,
+            //selectorBack: false,
+            //closedSymbol: '&#8862; &#x1f5c0;',
+            //openedSymbol: '&#8863; &#x1f5c1;',
+            //collapseAll: 'Collapse all',
+            //expandAll: 'Expand all',
+            collapsed: true,
+        });
+        lay.addTo(map);
+        setBounds();
+        var i = 0;
+        layer_Desa_Sarwodadi_1.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #323232; font-size: 5pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_Desa_Sarwodadi_1'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_RW_DesaSarwodadi_5.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #323232; font-size: 7pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_RW_DesaSarwodadi_5'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_RT_DesaSarwodadi_6.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #323232; font-size: 5pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_RT_DesaSarwodadi_6'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_JlDesaSarwodadi_8.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #323232; font-size: 5pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_JlDesaSarwodadi_8'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_PointDesaSarwodadi_10.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #323232; font-size: 6pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_PointDesaSarwodadi_10'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        var i = 0;
+        layer_Balai_DesaSarwodadi_11.eachLayer(function(layer) {
+            var context = {
+                feature: layer.feature,
+                variables: {}
+            };
+            layer.bindTooltip((layer.feature.properties['Nama'] !== null?String('<div style="color: #323232; font-size: 7pt; font-family: \'Open Sans\', sans-serif;">' + layer.feature.properties['Nama']) + '</div>':''), {permanent: true, offset: [-0, -16], className: 'css_Balai_DesaSarwodadi_11'});
+            labels.push(layer);
+            totalMarkers += 1;
+              layer.added = true;
+              addLabel(layer, i);
+              i++;
+        });
+        map.addControl(new L.Control.Search({
+            layer: layer_PointDesaSarwodadi_10,
+            initial: false,
+            hideMarkerOnCollapse: true,
+            propertyName: 'Nama'}));
+        if (typeof url === 'undefined') {
+            document.getElementsByClassName('search-button')[0].className += ' fa fa-binoculars';
+        } else {
+            document.getElementsByClassName('search-button')[1].className += ' fa fa-binoculars';
+        }
+        resetLabels([layer_Desa_Sarwodadi_1,layer_RW_DesaSarwodadi_5,layer_RT_DesaSarwodadi_6,layer_JlDesaSarwodadi_8,layer_PointDesaSarwodadi_10,layer_Balai_DesaSarwodadi_11]);
+        map.on("zoomend", function(){
+            resetLabels([layer_Desa_Sarwodadi_1,layer_RW_DesaSarwodadi_5,layer_RT_DesaSarwodadi_6,layer_JlDesaSarwodadi_8,layer_PointDesaSarwodadi_10,layer_Balai_DesaSarwodadi_11]);
+        });
+        map.on("layeradd", function(){
+            resetLabels([layer_Desa_Sarwodadi_1,layer_RW_DesaSarwodadi_5,layer_RT_DesaSarwodadi_6,layer_JlDesaSarwodadi_8,layer_PointDesaSarwodadi_10,layer_Balai_DesaSarwodadi_11]);
+        });
+        map.on("layerremove", function(){
+            resetLabels([layer_Desa_Sarwodadi_1,layer_RW_DesaSarwodadi_5,layer_RT_DesaSarwodadi_6,layer_JlDesaSarwodadi_8,layer_PointDesaSarwodadi_10,layer_Balai_DesaSarwodadi_11]);
+        });
+        </script>        
+    </body>
+</html>

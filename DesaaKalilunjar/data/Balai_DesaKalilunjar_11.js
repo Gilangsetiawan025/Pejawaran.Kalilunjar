@@ -1,0 +1,1 @@
+var json_Balai_DesaKalilunjar_11 = {"type":"FeatureCollection","name":"Balai_DesaKalilunjar_11","crs":{"type":"name","properties":{"name":"urn:ogc:def:crs:OGC:1.3:CRS84"}},"features":[{"type":"Feature","properties":{"fid":1.0,"id":30.0,"Nama":"Balai Desa Kalilunjar"},"geometry":{"type":"Point","coordinates":[109.773416074970896,-7.269208718338173]}}]}

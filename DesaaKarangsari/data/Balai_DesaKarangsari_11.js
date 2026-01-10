@@ -1,0 +1,1 @@
+var json_Balai_DesaKarangsari_11 = {"type":"FeatureCollection","name":"Balai_DesaKarangsari_11","crs":{"type":"name","properties":{"name":"urn:ogc:def:crs:OGC:1.3:CRS84"}},"features":[{"type":"Feature","properties":{"fid":1.0,"id":1.0,"Nama":"Balai Desa Karangsari"},"geometry":{"type":"Point","coordinates":[109.781780525233728,-7.254108533913811]}}]}
